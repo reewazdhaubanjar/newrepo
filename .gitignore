@@ -2,5 +2,9 @@ node_modules
 dist
 .DS_Store
 *.local
-
 *.tsbuildinfo
+
+# Secrets — never commit. (.env.example is the committed template.)
+.env
+.env.*
+!.env.example

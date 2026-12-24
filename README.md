@@ -1,41 +1,145 @@
-# Motioncraft
+# zaweerAI
 
-A hands-on showcase of **Motion for React** (formerly Framer Motion), built
-from the curated skills and resources catalogued in
-[`SKILLS.md`](./SKILLS.md) — 10 design-inspiration sites and 3 Framer Motion
-learning resources, fetched and distilled into a working app.
+**Think clearly. Create freely.**
 
-## Run it
+A focused AI workspace — an editorial landing page and a full chat
+application with streaming answers, markdown + code rendering, searchable
+conversation history, and Google sign-in. Built with React, Tailwind CSS,
+Framer Motion and a small Node backend that keeps your API keys private.
 
-```bash
-npm install
-npm run dev      # start the dev server
-npm run build    # typecheck + production build
+![stack](https://img.shields.io/badge/React-18-20232a) ![Tailwind](https://img.shields.io/badge/Tailwind%20CSS-v4-20232a) ![Node](https://img.shields.io/badge/Node-Express-20232a)
+
+## Quick start (PowerShell)
+
+Requires [Node.js](https://nodejs.org) 18+.
+
+From the repo root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1
 ```
 
-## Patterns demonstrated
+That one command:
 
-| Pattern | API | Try it |
-|---------|-----|--------|
-| Custom cursor | `useSpring` on a `MotionValue` | Move your pointer / hover links |
-| Scroll progress bar | `useScroll` + `useSpring` | Scroll the page |
-| Hero parallax | `useScroll` (target) + `useTransform` | Scroll away from the top |
-| Word reveals | variants + `staggerChildren` | Load / scroll to a section |
-| Draggable cards | `drag`, `dragConstraints`, `whileDrag` | Playground section |
-| Spring lab | spring `transition` + live sliders | Playground section |
-| Tabs | `layoutId` pill + `AnimatePresence` | Playground section |
-| Gallery expand | shared `layoutId` + exit animations | Gallery section (Esc closes) |
-| Resource cards | `whileInView` stagger, `whileHover` | Resources section |
+1. Creates `.env` from `.env.example` if it doesn't exist
+2. Runs `npm install` if dependencies are missing
+3. Starts the backend (`http://localhost:8787`) and web app (`http://localhost:5173`)
 
-## Structure
+Prefer npm directly? `npm install` then `npm run dev` (starts both servers).
+
+## Configuration (`.env`)
+
+Copy `.env.example` to `.env` and fill in your keys. `.env` is git-ignored —
+never commit real keys. The keys are read **only by the Node backend**;
+they never reach the browser.
+
+```ini
+# Any OpenAI-compatible API
+APIURL=https://api.openai.com/v1
+APIKEY=sk-...
+AI_MODEL=gpt-4o-mini
+
+# Optional — enables "Sign in with Google"
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
+
+# Optional — signs the session cookie (use a long random string in prod)
+SESSION_SECRET=
+PORT=8787
+```
+
+`API_URL` / `API_KEY` spellings are also accepted.
+
+- **No key yet?** The app runs a built-in demo engine so every feature works
+  (the header shows "Demo engine"). Add keys and restart for real responses.
+- **Google OAuth:** create credentials in
+  [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
+  and register the redirect URI `http://localhost:5173/api/auth/google/callback`.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Backend + frontend together (concurrently) |
+| `npm run client` | Vite dev server only (port 5173) |
+| `npm run server` | Node API only (port 8787) |
+| `npm run build` | Typecheck + production build |
+| `npm run preview` | Preview the production build |
+
+## Architecture
 
 ```
 src/
-  main.tsx        entry point
-  App.tsx         all sections & Motion patterns
-  index.css       design system (dark, Godly/Awwwards-inspired)
-SKILLS.md         the fetched resources, annotated
+  App.tsx                 view switching (landing ↔ chat), auth state
+  components/
+    Landing.tsx           editorial homepage (hero prompt, features, FAQ)
+    ChatApp.tsx           chat workspace: streaming, messages, engine modal
+    Sidebar.tsx           history + search, account, engine status
+    Composer.tsx          message input (Enter to send, stop while streaming)
+    Markdown.tsx          GFM rendering + syntax-highlighted code + copy
+    AuthModal.tsx         shown only when Google keys aren't configured
+    Logo.tsx              zaweerAI brand mark
+  lib/
+    api.ts                types, localStorage persistence, SSE chat client
+server/
+  index.js                Express: /api/chat (SSE streaming), /api/auth/*, /api/health
+api/
+  index.js                Vercel serverless entry (re-exports the Express app)
+vercel.json               Vercel build/output settings + /api rewrite
+scripts/
+  dev.ps1                 one-command PowerShell setup + run
+.env.example              configuration template (copy to .env)
 ```
 
-Design direction: dark, high-contrast, motion-led — inspired by Godly and
-Awwwards from the inspiration list.
+### How streaming works
+
+`POST /api/chat` accepts `{ messages }` and responds with server-sent events
+(`data: {"type":"delta","text":"…"}`). When a real key is configured the
+backend proxies your provider's stream; otherwise it streams from a local
+demo engine. The client renders markdown incrementally as tokens arrive,
+supports **stop** (AbortController), **copy** and **regenerate** per answer.
+
+### Design system
+
+Deep charcoal `#111214` / panel `#191A1D` / off-white `#F5F5F5` / muted
+`#92949A`, one muted violet accent (`#7C6CFF`), hairline borders, Inter
+variable font, small radii, medium weights. Motion is used sparingly —
+view transitions, sidebar, message entrances — nothing decorative.
+
+## Deploy on Vercel
+
+The repo is ready for Vercel: `vercel.json` builds the Vite app into `dist/`
+and rewrites every `/api/*` request to the serverless entry in
+`api/index.js`, which re-exports the Express app in `server/index.js`.
+
+1. **Merge PR #2** (or, when importing, select the
+   `arena/844c3188-newrepo` branch) so Vercel builds the zaheerAI code.
+2. Go to [vercel.com/new](https://vercel.com/new) → **Import** the
+   `reewazdhaubanjar/newrepo` repository. Framework preset: **Vite**
+   (detected automatically from `vercel.json`).
+3. In **Settings → Environment Variables**, add (Production + Preview):
+   `APIURL`, `APIKEY`, `AI_MODEL`, `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` (long random string), and
+   `APP_URL` set to your deployment URL, e.g. `https://zaweer-ai.vercel.app`.
+   Never use `VITE_`-prefixed names for secrets — they'd ship to the browser.
+4. Click **Deploy**. Frontend and `/api` are served from the same domain —
+   no CORS or proxy setup needed.
+5. If you use Google sign-in, add
+   `https://<your-domain>/api/auth/google/callback` to your OAuth client's
+   **Authorized redirect URIs** (and the domain as an Authorized JavaScript
+   origin) in Google Cloud Console, then redeploy.
+
+The CLI alternative: `npm i -g vercel` → `vercel` (first deploy) →
+`vercel --prod`. Environment variables: `vercel env add APIKEY production`, etc.
+
+## Production notes
+
+- Without `APIURL`/`APIKEY` the deployed app runs the labeled demo engine.
+- Sessions are stateless HMAC-signed cookies (work across serverless
+  instances); logout clears the cookie. For instant revocation or
+  multi-device sessions, add a real session store later.
+- Long AI streams are bounded by your Vercel plan's function timeout —
+  generous on Pro; on Hobby keep answers reasonably sized.
+
+See [`SKILLS.md`](./SKILLS.md) for the design references and Motion patterns
+behind the build.
