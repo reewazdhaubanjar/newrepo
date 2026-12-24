@@ -2,6 +2,15 @@
 /* Shared types, persistence and API client for zaweerAI              */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Base URL of the backend API. Empty (default) = same origin, which is how
+ * local dev (Vite proxy) and the Vercel deployment work. Set VITE_API_URL at
+ * build time when the frontend is hosted separately (e.g. GitHub Pages
+ * frontend + Vercel backend).
+ */
+export const API_BASE: string =
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, "") || "";
+
 export type Role = "user" | "assistant";
 
 export interface Message {
@@ -23,6 +32,7 @@ export interface AiConfig {
   aiConfigured: boolean;
   googleConfigured: boolean;
   model: string;
+  provider: "nvidia" | "custom" | "demo";
   mode: "live" | "demo";
 }
 
@@ -65,7 +75,7 @@ export function saveConversations(convs: Conversation[]) {
 /* ------------------------------ config ----------------------------- */
 
 export async function fetchConfig(): Promise<AiConfig> {
-  const res = await fetch("/api/config");
+  const res = await fetch(`${API_BASE}/api/config`);
   if (!res.ok) throw new Error("config unavailable");
   return (await res.json()) as AiConfig;
 }
@@ -74,7 +84,7 @@ export async function fetchConfig(): Promise<AiConfig> {
 
 export async function fetchMe(): Promise<AuthUser | null> {
   try {
-    const res = await fetch("/api/auth/me", { credentials: "include" });
+    const res = await fetch(`${API_BASE}/api/auth/me`, { credentials: "include" });
     if (!res.ok) return null;
     const data = (await res.json()) as { user: AuthUser | null };
     return data.user;
@@ -85,7 +95,7 @@ export async function fetchMe(): Promise<AuthUser | null> {
 
 export async function logout(): Promise<void> {
   try {
-    await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    await fetch(`${API_BASE}/api/auth/logout`, { method: "POST", credentials: "include" });
   } catch {
     /* ignore */
   }
@@ -105,7 +115,7 @@ export async function streamChat(
     onMode?: (mode: "live" | "demo") => void;
   }
 ): Promise<void> {
-  const res = await fetch("/api/chat", {
+  const res = await fetch(`${API_BASE}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ messages: history }),

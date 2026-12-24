@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, X, XCircle } from "lucide-react";
 import {
+  API_BASE,
   fetchConfig,
   fetchMe,
   logout,
@@ -55,7 +56,7 @@ export function App() {
     try {
       const config = await fetchConfig();
       if (config.googleConfigured) {
-        window.location.href = "/api/auth/google";
+        window.location.href = `${API_BASE}/api/auth/google`;
         return;
       }
     } catch {

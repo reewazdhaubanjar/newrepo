@@ -18,7 +18,17 @@ const PORT = Number(process.env.PORT || 8787);
 const API_BASE = (process.env.APIURL || process.env.API_URL || "").replace(/\/+$/, "");
 const API_KEY = process.env.APIKEY || process.env.API_KEY || "";
 const AI_MODEL = process.env.AI_MODEL || "gpt-4o-mini";
-const aiConfigured = Boolean(API_BASE && API_KEY);
+
+// NVIDIA NIM (integrate.api.nvidia.com) — takes precedence when a key is set.
+// Accepts NVIDIA_API_KEY (recommended) or NVIDIA_KEY.
+const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY || process.env.NVIDIA_KEY || "";
+const NVIDIA_MODEL = process.env.NVIDIA_MODEL || "thinkingmachines/inkling-2-small";
+const NVIDIA_BASE = "https://integrate.api.nvidia.com/v1";
+const useNvidia = Boolean(NVIDIA_API_KEY);
+
+const aiConfigured = useNvidia || Boolean(API_BASE && API_KEY);
+const ACTIVE_MODEL = useNvidia ? NVIDIA_MODEL : AI_MODEL;
+const AI_PROVIDER = useNvidia ? "nvidia" : API_BASE && API_KEY ? "custom" : "demo";
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || "";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
@@ -104,6 +114,7 @@ function currentUser(req) {
 }
 
 function chatUrl() {
+  if (useNvidia) return `${NVIDIA_BASE}/chat/completions`;
   return API_BASE.endsWith("/chat/completions")
     ? API_BASE
     : `${API_BASE}/chat/completions`;
@@ -249,14 +260,15 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, aiConfigured, googleConfigured, model: AI_MODEL });
+  res.json({ ok: true, aiConfigured, googleConfigured, model: ACTIVE_MODEL, provider: AI_PROVIDER });
 });
 
 app.get("/api/config", (_req, res) => {
   res.json({
     aiConfigured,
     googleConfigured,
-    model: AI_MODEL,
+    model: ACTIVE_MODEL,
+    provider: AI_PROVIDER,
     mode: aiConfigured ? "live" : "demo",
   });
 });
@@ -282,7 +294,10 @@ app.post("/api/chat", async (req, res) => {
   });
 
   let closed = false;
-  req.on("close", () => {
+  // Listen on the RESPONSE close: req 'close' fires as soon as the request
+  // body is consumed in modern Node, which would falsely mark the stream
+  // closed and swallow upstream error events.
+  res.on("close", () => {
     closed = true;
   });
 
@@ -293,18 +308,29 @@ app.post("/api/chat", async (req, res) => {
       return;
     }
 
+    const payload = {
+      model: ACTIVE_MODEL,
+      stream: true,
+      temperature: useNvidia ? 1 : 0.7,
+      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...clean],
+    };
+    if (useNvidia) {
+      // NVIDIA Inkling sampling parameters (per NVIDIA's integration sample).
+      // max_tokens is raised from the sample's 1024 to leave headroom for the
+      // model's internal reasoning tokens.
+      payload.top_p = 1;
+      payload.max_tokens = 2048;
+      payload.reasoning_effort = "high";
+    }
+
     const upstream = await fetch(chatUrl(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${API_KEY}`,
+        Accept: "text/event-stream",
+        Authorization: `Bearer ${useNvidia ? NVIDIA_API_KEY : API_KEY}`,
       },
-      body: JSON.stringify({
-        model: AI_MODEL,
-        stream: true,
-        temperature: 0.7,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...clean],
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(120000),
     });
 
@@ -342,6 +368,9 @@ app.post("/api/chat", async (req, res) => {
           if (payload === "[DONE]") continue;
           try {
             const json = JSON.parse(payload);
+            // NVIDIA thinking models stream internal reasoning separately
+            // (delta.reasoning_content) — deliberately not forwarded; only
+            // the final answer content reaches the UI.
             const delta =
               json.choices?.[0]?.delta?.content ??
               json.choices?.[0]?.message?.content ??
@@ -360,7 +389,12 @@ app.post("/api/chat", async (req, res) => {
     if (!closed) {
       sendEvent(res, {
         type: "error",
-        error: err?.name === "TimeoutError" ? "The AI provider timed out. Please try again." : "Could not reach the AI provider. Check APIURL/APIKEY in .env and restart.",
+        error:
+          err?.name === "TimeoutError"
+            ? "The AI provider timed out. Please try again."
+            : useNvidia
+              ? "Could not reach NVIDIA (integrate.api.nvidia.com). Check NVIDIA_API_KEY in .env and restart."
+              : "Could not reach the AI provider. Check APIURL/APIKEY in .env and restart.",
       });
       sendEvent(res, { type: "done" });
     }
@@ -459,7 +493,7 @@ if (!process.env.VERCEL) {
     console.log(`zaweerAI API listening on http://localhost:${PORT}`);
     console.log(
       aiConfigured
-        ? `AI engine: live (${AI_MODEL} via ${API_BASE})`
+        ? `AI engine: live (${ACTIVE_MODEL} via ${AI_PROVIDER})`
         : "AI engine: demo mode — set APIURL and APIKEY in .env to connect a model"
     );
     console.log(

@@ -34,7 +34,11 @@ never commit real keys. The keys are read **only by the Node backend**;
 they never reach the browser.
 
 ```ini
-# Any OpenAI-compatible API
+# Option A (preferred): NVIDIA NIM — integrate.api.nvidia.com
+NVIDIA_API_KEY=nvapi-...
+NVIDIA_MODEL=thinkingmachines/inkling-2-small
+
+# Option B (fallback): any OpenAI-compatible API
 APIURL=https://api.openai.com/v1
 APIKEY=sk-...
 AI_MODEL=gpt-4o-mini
@@ -48,7 +52,11 @@ SESSION_SECRET=
 PORT=8787
 ```
 
-`API_URL` / `API_KEY` spellings are also accepted.
+`API_URL` / `API_KEY` (and `NVIDIA_KEY`) spellings are also accepted. When
+`NVIDIA_API_KEY` is set it takes precedence and streams from
+`https://integrate.api.nvidia.com/v1` with `reasoning_effort: "high"`
+(the model's internal reasoning tokens are not shown — only the final
+answer streams into the chat).
 
 - **No key yet?** The app runs a built-in demo engine so every feature works
   (the header shows "Demo engine"). Add keys and restart for real responses.
@@ -118,8 +126,9 @@ and rewrites every `/api/*` request to the serverless entry in
    `reewazdhaubanjar/newrepo` repository. Framework preset: **Vite**
    (detected automatically from `vercel.json`).
 3. In **Settings → Environment Variables**, add (Production + Preview):
-   `APIURL`, `APIKEY`, `AI_MODEL`, `GOOGLE_CLIENT_ID`,
-   `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` (long random string), and
+   `NVIDIA_API_KEY` + `NVIDIA_MODEL` (preferred), or `APIURL`/`APIKEY`/
+   `AI_MODEL`, plus `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `SESSION_SECRET` (long random string), and
    `APP_URL` set to your deployment URL, e.g. `https://zaweer-ai.vercel.app`.
    Never use `VITE_`-prefixed names for secrets — they'd ship to the browser.
 4. Click **Deploy**. Frontend and `/api` are served from the same domain —
@@ -131,6 +140,32 @@ and rewrites every `/api/*` request to the serverless entry in
 
 The CLI alternative: `npm i -g vercel` → `vercel` (first deploy) →
 `vercel --prod`. Environment variables: `vercel env add APIKEY production`, etc.
+
+## GitHub Pages (frontend only — hybrid setup)
+
+GitHub Pages serves **static files only**: no Node server, no `/api`
+routes, no secret environment variables. The full app therefore can't run
+on Pages alone — but the frontend can, as long as the backend API lives
+somewhere else (the Vercel deployment above works perfectly):
+
+1. Deploy the backend on Vercel first and note its URL
+   (e.g. `https://zaweer-ai.vercel.app`).
+2. In this repo: **Settings → Secrets and variables → Actions → Variables**
+   → add `VITE_API_URL` = your Vercel URL.
+3. **Settings → Pages → Source: "GitHub Actions"**.
+4. Merge to `main` (or run the workflow manually from the Actions tab).
+   `.github/workflows/pages.yml` builds with base path `/newrepo/` and the
+   `VITE_API_URL` embedded, then publishes to
+   `https://reewazdhaubanjar.github.io/newrepo/`.
+
+Caveats vs. the all-on-Vercel deployment:
+
+- Chat works cross-origin (the API allows any origin), but **Google
+  sign-in's session cookie is same-site** — it won't stick between the
+  Pages domain and the Vercel API domain. For accounts, use the Vercel URL.
+- Without `VITE_API_URL`, a Pages deployment has no backend at all: the
+  page loads, but chat requests to `/api/chat` 404. Don't ship it that way.
+- Rename the repo? Update `VITE_BASE` in the workflow to `/<new-name>/`.
 
 ## Production notes
 

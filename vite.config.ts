@@ -7,6 +7,9 @@ import tailwindcss from "@tailwindcss/vite";
 // Vite proxies them to the Node backend — the browser never talks to the
 // backend port directly, and API keys never reach the client.
 export default defineConfig({
+  // GitHub Pages project sites are served from a subpath (/newrepo/), so the
+  // Pages workflow builds with VITE_BASE=/newrepo/. Vercel/local default to "/".
+  base: process.env.VITE_BASE || "/",
   plugins: [react(), tailwindcss()],
   server: {
     host: true,
