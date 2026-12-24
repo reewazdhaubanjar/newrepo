@@ -32,6 +32,7 @@ export interface AiConfig {
   aiConfigured: boolean;
   googleConfigured: boolean;
   model: string;
+  provider: "nvidia" | "custom" | "demo";
   mode: "live" | "demo";
 }
 

@@ -34,7 +34,11 @@ never commit real keys. The keys are read **only by the Node backend**;
 they never reach the browser.
 
 ```ini
-# Any OpenAI-compatible API
+# Option A (preferred): NVIDIA NIM — integrate.api.nvidia.com
+NVIDIA_API_KEY=nvapi-...
+NVIDIA_MODEL=thinkingmachines/inkling-2-small
+
+# Option B (fallback): any OpenAI-compatible API
 APIURL=https://api.openai.com/v1
 APIKEY=sk-...
 AI_MODEL=gpt-4o-mini
@@ -48,7 +52,11 @@ SESSION_SECRET=
 PORT=8787
 ```
 
-`API_URL` / `API_KEY` spellings are also accepted.
+`API_URL` / `API_KEY` (and `NVIDIA_KEY`) spellings are also accepted. When
+`NVIDIA_API_KEY` is set it takes precedence and streams from
+`https://integrate.api.nvidia.com/v1` with `reasoning_effort: "high"`
+(the model's internal reasoning tokens are not shown — only the final
+answer streams into the chat).
 
 - **No key yet?** The app runs a built-in demo engine so every feature works
   (the header shows "Demo engine"). Add keys and restart for real responses.
@@ -118,8 +126,9 @@ and rewrites every `/api/*` request to the serverless entry in
    `reewazdhaubanjar/newrepo` repository. Framework preset: **Vite**
    (detected automatically from `vercel.json`).
 3. In **Settings → Environment Variables**, add (Production + Preview):
-   `APIURL`, `APIKEY`, `AI_MODEL`, `GOOGLE_CLIENT_ID`,
-   `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` (long random string), and
+   `NVIDIA_API_KEY` + `NVIDIA_MODEL` (preferred), or `APIURL`/`APIKEY`/
+   `AI_MODEL`, plus `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `SESSION_SECRET` (long random string), and
    `APP_URL` set to your deployment URL, e.g. `https://zaweer-ai.vercel.app`.
    Never use `VITE_`-prefixed names for secrets — they'd ship to the browser.
 4. Click **Deploy**. Frontend and `/api` are served from the same domain —

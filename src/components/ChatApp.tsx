@@ -186,6 +186,16 @@ function EngineModal({
 }) {
   const rows: [string, string][] = [
     ["Engine", config ? (config.mode === "live" ? "Connected" : "Demo engine") : "Checking…"],
+    [
+      "Provider",
+      !config
+        ? "Checking…"
+        : config.provider === "nvidia"
+          ? "NVIDIA NIM"
+          : config.provider === "custom"
+            ? "Custom (OpenAI-compatible)"
+            : "Local demo",
+    ],
     ["Model", config?.model || "—"],
     ["Google sign-in", config ? (config.googleConfigured ? "Configured" : "Not configured") : "Checking…"],
     ["API key location", "Node backend (.env) — never sent to the browser"],
