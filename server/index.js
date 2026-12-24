@@ -58,26 +58,49 @@ function sign(value) {
   return crypto.createHmac("sha256", SESSION_SECRET).update(value).digest("hex");
 }
 
-function verifySigned(value) {
+// Stateless session: the user profile travels inside an HMAC-signed cookie,
+// so sign-in works across serverless instances (e.g. Vercel) without a
+// server-side session store.
+function encodeSession(user) {
+  const payload = Buffer.from(JSON.stringify(user), "utf8").toString("base64url");
+  return `${payload}.${sign(payload)}`;
+}
+
+function decodeSessionUser(value) {
   if (!value) return null;
   const dot = value.lastIndexOf(".");
   if (dot < 0) return null;
-  const id = value.slice(0, dot);
+  const payload = value.slice(0, dot);
   const sig = value.slice(dot + 1);
-  const expected = sign(id);
+  const expected = sign(payload);
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  return id;
+  try {
+    const u = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (typeof u?.name !== "string") return null;
+    return {
+      name: u.name,
+      email: typeof u.email === "string" ? u.email : "",
+      picture: typeof u.picture === "string" ? u.picture : "",
+    };
+  } catch {
+    return null;
+  }
 }
 
-// In-memory session store (single-process dev/prod starter).
-const sessions = new Map();
+function requestOrigin(req) {
+  const configured = (process.env.APP_URL || "").replace(/\/+$/, "");
+  if (configured) return configured;
+  const proto = (req.get("x-forwarded-proto") || req.protocol || "https")
+    .split(",")[0]
+    .trim();
+  const host = req.get("x-forwarded-host") || req.get("host");
+  return `${proto}://${host}`;
+}
 
 function currentUser(req) {
-  const id = verifySigned(parseCookies(req).zaweer_session);
-  if (!id) return null;
-  return sessions.get(id) || null;
+  return decodeSessionUser(parseCookies(req).zaweer_session);
 }
 
 function chatUrl() {
@@ -221,6 +244,7 @@ async function streamLocal(res, prompt, isClosed) {
 /* ------------------------------------------------------------------ */
 
 const app = express();
+app.set("trust proxy", 1); // behind Vercel/your proxy: correct https origin for OAuth
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 
@@ -353,7 +377,7 @@ app.get("/api/auth/google", (req, res) => {
       error: "Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.",
     });
   }
-  const redirectUri = `${req.protocol}://${req.get("host")}/api/auth/google/callback`;
+  const redirectUri = `${requestOrigin(req)}/api/auth/google/callback`;
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     redirect_uri: redirectUri,
@@ -366,7 +390,7 @@ app.get("/api/auth/google", (req, res) => {
 });
 
 app.get("/api/auth/google/callback", async (req, res) => {
-  const origin = `${req.protocol}://${req.get("host")}`;
+  const origin = requestOrigin(req);
   const fail = () => res.redirect(`${origin}/?auth=error`);
   const code = req.query.code;
   if (!code || !googleConfigured) return fail();
@@ -398,12 +422,9 @@ app.get("/api/auth/google/callback", async (req, res) => {
       email: profile.email || "",
       picture: profile.picture || "",
     };
-    const id = crypto.randomUUID();
-    sessions.set(id, user);
-
     res.setHeader(
       "Set-Cookie",
-      `zaweer_session=${id}.${sign(id)}; HttpOnly; Path=/; Max-Age=${60 * 60 * 24 * 30}; SameSite=Lax`
+      `zaweer_session=${encodeSession(user)}; HttpOnly; Path=/; Max-Age=${60 * 60 * 24 * 30}; SameSite=Lax`
     );
     res.redirect(`${origin}/?auth=success`);
   } catch {
@@ -415,9 +436,8 @@ app.get("/api/auth/me", (req, res) => {
   res.json({ user: currentUser(req) });
 });
 
-app.post("/api/auth/logout", (req, res) => {
-  const id = verifySigned(parseCookies(req).zaweer_session);
-  if (id) sessions.delete(id);
+app.post("/api/auth/logout", (_req, res) => {
+  // Stateless cookie: logout simply clears it (no server-side revocation list).
   res.setHeader("Set-Cookie", "zaweer_session=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax");
   res.json({ ok: true });
 });
@@ -430,14 +450,20 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`zaweerAI API listening on http://localhost:${PORT}`);
-  console.log(
-    aiConfigured
-      ? `AI engine: live (${AI_MODEL} via ${API_BASE})`
-      : "AI engine: demo mode — set APIURL and APIKEY in .env to connect a model"
-  );
-  console.log(
-    googleConfigured ? "Google sign-in: configured" : "Google sign-in: not configured (optional)"
-  );
-});
+export default app;
+
+// Locally (npm run server / npm run dev) listen on a port. On Vercel the
+// platform imports this app through api/index.js instead — no listen().
+if (!process.env.VERCEL) {
+  app.listen(PORT, "0.0.0.0", () => {
+    console.log(`zaweerAI API listening on http://localhost:${PORT}`);
+    console.log(
+      aiConfigured
+        ? `AI engine: live (${AI_MODEL} via ${API_BASE})`
+        : "AI engine: demo mode — set APIURL and APIKEY in .env to connect a model"
+    );
+    console.log(
+      googleConfigured ? "Google sign-in: configured" : "Google sign-in: not configured (optional)"
+    );
+  });
+}

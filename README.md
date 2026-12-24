@@ -83,6 +83,9 @@ src/
     api.ts                types, localStorage persistence, SSE chat client
 server/
   index.js                Express: /api/chat (SSE streaming), /api/auth/*, /api/health
+api/
+  index.js                Vercel serverless entry (re-exports the Express app)
+vercel.json               Vercel build/output settings + /api rewrite
 scripts/
   dev.ps1                 one-command PowerShell setup + run
 .env.example              configuration template (copy to .env)
@@ -103,14 +106,40 @@ Deep charcoal `#111214` / panel `#191A1D` / off-white `#F5F5F5` / muted
 variable font, small radii, medium weights. Motion is used sparingly —
 view transitions, sidebar, message entrances — nothing decorative.
 
+## Deploy on Vercel
+
+The repo is ready for Vercel: `vercel.json` builds the Vite app into `dist/`
+and rewrites every `/api/*` request to the serverless entry in
+`api/index.js`, which re-exports the Express app in `server/index.js`.
+
+1. **Merge PR #2** (or, when importing, select the
+   `arena/844c3188-newrepo` branch) so Vercel builds the zaheerAI code.
+2. Go to [vercel.com/new](https://vercel.com/new) → **Import** the
+   `reewazdhaubanjar/newrepo` repository. Framework preset: **Vite**
+   (detected automatically from `vercel.json`).
+3. In **Settings → Environment Variables**, add (Production + Preview):
+   `APIURL`, `APIKEY`, `AI_MODEL`, `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET` (long random string), and
+   `APP_URL` set to your deployment URL, e.g. `https://zaweer-ai.vercel.app`.
+   Never use `VITE_`-prefixed names for secrets — they'd ship to the browser.
+4. Click **Deploy**. Frontend and `/api` are served from the same domain —
+   no CORS or proxy setup needed.
+5. If you use Google sign-in, add
+   `https://<your-domain>/api/auth/google/callback` to your OAuth client's
+   **Authorized redirect URIs** (and the domain as an Authorized JavaScript
+   origin) in Google Cloud Console, then redeploy.
+
+The CLI alternative: `npm i -g vercel` → `vercel` (first deploy) →
+`vercel --prod`. Environment variables: `vercel env add APIKEY production`, etc.
+
 ## Production notes
 
-- Serve the built frontend behind the backend (or any static host) and keep
-  `/api` proxied to `server/index.js` so keys stay server-side.
-- Set a strong `SESSION_SECRET`, terminate TLS, and register your real
-  domain as the Google OAuth redirect URI.
-- Sessions are in-memory in this starter; swap `server/index.js`'s session
-  map for Redis/DB for multi-instance deployments.
+- Without `APIURL`/`APIKEY` the deployed app runs the labeled demo engine.
+- Sessions are stateless HMAC-signed cookies (work across serverless
+  instances); logout clears the cookie. For instant revocation or
+  multi-device sessions, add a real session store later.
+- Long AI streams are bounded by your Vercel plan's function timeout —
+  generous on Pro; on Hobby keep answers reasonably sized.
 
 See [`SKILLS.md`](./SKILLS.md) for the design references and Motion patterns
 behind the build.
