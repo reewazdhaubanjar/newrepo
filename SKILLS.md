@@ -1,76 +1,52 @@
-# Skills & Resources
+# Skills & References — zaweerAI
 
-Curated learning links used to build **Motioncraft**. Fetched and distilled from
-the sources below. Each entry includes what it taught us and how it shows up in
-the code.
+Design and engineering references distilled for the zaweerAI build. The goal:
+an established-product feel (Linear / Notion / Raycast / Vercel / Perplexity /
+Arc) without copying any of them.
 
-> Framer Motion has been renamed to **Motion** (`npm install motion`, import from
-> `"motion/react"`). The docs still call it Framer Motion in places — both refer
-> to the same library.
+## Design principles applied
 
----
+- **Restraint first.** One charcoal scale, one muted violet accent, hairline
+  borders. No glow blobs, no glassmorphism, no gradient text, no oversized
+  display type (hero is 56px max, sentence case headlines).
+- **Typography carries hierarchy.** Inter Variable; medium weights; muted
+  secondary text; comfortable 65ch-ish measure for prose and chat answers.
+- **Every element earns its place.** No decorative cards-in-cards, no fake
+  stats, no buttons that don't do something real.
+- **Motion is feedback, not decoration.** 200–300ms ease-out transitions:
+  view change, sidebar open/collapse, message entrances, button taps.
 
-## Animation library (the skill we're learning)
+## Inspiration (what we took from each)
 
-### 1. Motion docs — https://motion.dev/docs
-The canonical reference. Key takeaways used in this repo:
+| Reference | Borrowed principle |
+|---|---|
+| Linear | Density with calm: small text, tight rows, keyboard-friendly |
+| Notion | Editorial whitespace; content first, chrome second |
+| Raycast | Instant, predictable interactions; honest empty states |
+| Vercel | Monochrome confidence; borders instead of shadows |
+| Perplexity | Answer-first chat layout (no oversized bubbles) |
+| Arc | Tasteful sidebar as home base |
 
-- **The `motion` component** is the foundation. Prefix any HTML/SVG tag with
-  `motion.` to unlock `animate`, `initial`, `whileHover`, `exit`, etc.
-  ```tsx
-  import { motion } from "motion/react";
-  <motion.div animate={{ x: 100 }} transition={{ type: "spring" }} />;
-  ```
-- **Spring physics** are the default for physical properties (`x`, `scale`);
-  tweens are the default for visual props (`opacity`). Override with
-  `transition={{ type: "spring", stiffness, damping, mass }}`.
-- **Hardware acceleration** via the Web Animations API + `ScrollTimeline` → 120fps.
-- **Performance Doctor** note: animate `scaleX`/`scaleY`, not `width`/`height`;
-  read layout inside `frame.read()` to avoid layout thrashing. (We follow both.)
+## Motion (Framer Motion) patterns used
 
-### 2. Framer Motion overview — https://www.framer.com/motion/
-The product landing page. The four pillars we implement:
+Source: https://motion.dev/docs and https://www.framer.com/motion/
 
-- **Layout animations** — `layout` / `layoutId` animate size, position & order.
-- **Gesture animations** — `whileHover`, `whileTap`, `whileDrag`, `drag`.
-- **Scroll animations** — `useScroll` + `scrollYProgress`.
-- **Spring animations** — `useSpring` tracks a `MotionValue` with velocity.
+| Pattern | API | Where |
+|---|---|---|
+| View transitions | `AnimatePresence` + `motion.div` fade/slide | `App.tsx` landing ↔ chat |
+| Sidebar collapse | animated `width` on `motion.aside` | `ChatApp.tsx` |
+| Mobile drawer | `x` transform + backdrop fade | `ChatApp.tsx` |
+| Message entrances | small `opacity/y` on mount | `ChatApp.tsx` MessageRow |
+| Button feedback | `whileTap` scale | composer, hero, suggestions |
+| Disclosure animations | height auto animation | FAQ accordion, mobile nav |
 
-### 3. Video tutorials — https://www.youtube.com/results?search_query=framer+motion+react+tutorial
-Long-form walkthroughs. Common patterns we adopt: custom spring cursor,
-staggered `whileInView` reveals, and `AnimatePresence` route/tab transitions.
+Deliberately avoided: parallax, marquees, magnetic hover, scroll-jacking —
+they fight the "serious tool" brief.
 
----
+## nspiration archive (original brief)
 
-## Design inspiration (the look we're aiming for)
-
-| # | Site | What to steal |
-|---|------|---------------|
-| 1 | [Dribbble](https://dribbble.com/) | Micro-interactions, playful hover states |
-| 2 | [Behance](https://www.behance.net/) | Editorial grids, project case-study layout |
-| 3 | [Figma Community](https://www.figma.com/community) | Component systems, variants & states |
-| 4 | [Awwwards](https://www.awwwards.com/) | Bold type, immersive scroll storytelling |
-| 5 | [Mobbin](https://mobbin.com/) | Real-product UI patterns & flows |
-| 6 | [UIverse](https://uiverse.io/) | Copy-paste buttons/cards/loaders (CSS + React) |
-| 7 | [Land-book](https://land-book.com/) | Landing-page structure & hero composition |
-| 8 | [Godly](https://godly.website/) | Dark, high-contrast, motion-led minimalism |
-| 9 | [UI8](https://ui8.net/) | Premium component kits & visual polish |
-| 10 | [Framer Marketplace](https://www.framer.com/marketplace/) | Production-ready sections & templates |
-
-Aesthetic direction chosen for Motioncraft: **dark, high-contrast, big
-typography, motion-led** — directly inspired by Godly (#8) and Awwwards (#4).
-
----
-
-## How the skills map to the code
-
-| Skill (from resource) | Where it lives in the app |
-|-----------------------|---------------------------|
-| Spring physics | `CustomCursor`, hero entrance, card hover |
-| `useScroll` + `scrollYProgress` | Top progress bar, parallax hero |
-| `whileInView` + `staggerChildren` | Section reveals |
-| `drag` + `dragSnapToOrigin` | Gesture playground cards |
-| `AnimatePresence` | Tab switcher, gallery modal |
-| `layoutId` shared layout | Gallery expand-to-detail |
-| `useSpring` on `MotionValue` | Custom cursor follow |
-| Theme switch | `layout` animated background pill |
+The earlier Motioncraft showcase used Dribbble, Behance, Figma Community,
+Awwwards, Mobbin, UIverse, Land-book, Godly, UI8 and the Framer Marketplace
+for a bold, motion-led look. zaheerAI's brief superseded that direction with
+the restrained product aesthetic above; the links remain useful references
+for exploratory design work.
